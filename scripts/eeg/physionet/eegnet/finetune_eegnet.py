@@ -39,7 +39,7 @@ with open("config/eegnet.yaml", "r") as config_file:
 # fine-tuning recipe from Wang et al. 2020: Adam, lr 1e-3, 5 epochs
 finetune_epochs = 5
 finetune_lr = 1e-3
-calib_fraction = 1 / 3  # first third of each class calibrates, the rest is test
+calib_fraction = 1 / 3  # first part of each class calibrates, the rest is test.
 
 torch.manual_seed(42)
 
