@@ -165,10 +165,80 @@ Calibration 2/3:
   cross-subject pretraining, not to any training on 58 trials.
 - **Extra calibration points** — only 1/3 and 2/3 are on the
   accuracy-vs-calibration curve so far.
-- **End-to-end EEG → sentence demo** — not written yet. Needs: held-out test
-  trials per class (this data), the fold checkpoints (exists), the LM
-  checkpoints (`~/Documents/research/NORA/ckpts/lm/{experiment}_acc{0.5..1.0}.pth`,
-  exist), and a mapping from the 4 PhysioNet classes to letter groups.
+- **End-to-end EEG → sentence demo** — script written
+  (`scripts/end_to_end/decode_sentences.py`); numbers added below.
+
+## End-to-end EEG → sentence demo (CER) — 2026-11
+
+Produced by `scripts/end_to_end/decode_sentences.py` (constants at the top;
+run once per experiment, switching the `experiment` constant). One sanity-check
+number first: feeding the LM the true gesture class with probability 1 per
+letter (the acc=1.0 LM checkpoint) gives CER 0.147 on the same 47 test
+sentences common_8_letters uses — consistent with the sweep's 0.170 on the val
+split, so the wiring is correct.
+
+### Language model checkpoints (rerun 2026-11-03, current class mapping)
+
+The LM sweep checkpoints in `~/Documents/research/NORA/ckpts/lm/` were retrained
+under the **current** `gesture_experiments` classes (the `common_8_letters`
+grouping was redesigned after the original sweep; models trained before the
+redesign decode garbage under the current mapping). Old pre-redesign models are
+kept in `~/Documents/research/NORA/ckpts/lm_old_mapping/`. New numbers duplicate
+the stored `cer` field of each checkpoint and `figures/results.json`:
+
+| input acc | common_8_letters | asl_8_letters |
+|---|---|---|
+| 0.5 | 0.640 | 0.542 |
+| 0.6 | 0.583 | 0.587 |
+| 0.7 | 0.527 | 0.543 |
+| 0.8 | 0.437 | 0.493 |
+| 0.9 | 0.340 | 0.320 |
+| 1.0 | **0.170** | **0.225** |
+
+Reproduce: `.venv/bin/python scripts/language_model/experiments/run_sweep.sh common_8_letters asl_8_letters`
+(that launcher pins the settings the original sweep used: `SWEEP_K=1200`
+scheduled-sampling decay — training with the config default `k=55555` leaves
+the model teacher-forced and unable to decode autoregressively at 450 epochs —
+plus `SWEEP_EPOCHS=450`, device mps; CER is greedy autoregressive decoding on
+the val split, 80–90% of the ≤500-sentence filtered corpus).
+
+Old sweep values for reference (pre-redesign mapping, old 80–100% val split):
+common_8 0.622→0.125 over acc 0.5→1.0; asl_8 0.597→0.177. Not comparable to the
+table above; kept for history only.
+
+### End-to-end CER (mean ± std over the 105 held-out subjects)
+
+Protocol per subject-letter slot: a random real test trial of the letter's
+PhysioNet class (time-ordered test trials = whatever remains after the 2/3
+calibration split, ~15 per class, drawn with replacement) run through EEGNet,
+softmaxed, columns reordered from PhysioNet classes to the experiment's gesture
+classes via `gesture_to_physio` (worst EEG class → least common letter group,
+per the confusion matrix), 5 redraws averaged; LM checkpoints `acc0.6` (no
+calibration, 64.7%) and `acc0.7` (ss-tl, 68.7%). Same 47 (common_8) / 50
+(asl_8) held-out LM test sentences for every subject, sanity-checked first.
+
+| column | common_8_letters CER | asl_8_letters CER |
+|---|---|---|
+| LM ceiling (true-class one-hot, acc=1.0 LM) | 0.147 | 0.182 |
+| no calibration (64.7% EEG acc) | 0.613 ± 0.045 | 0.539 ± 0.033 |
+| ss-tl (68.7% EEG acc) | 0.568 ± 0.048 | 0.522 ± 0.045 |
+
+Per-letter accuracy (positionwise exact letter recovery, mean ± std):
+common_8 0.203 ± 0.025 (no cal) / 0.237 ± 0.028 (ss-tl); asl_8 0.266 ± 0.028 /
+0.329 ± 0.041. Letter accuracy sits far below the EEG class accuracy because
+each class covers 2 letters (perfect class knowledge still leaves ~50% letter
+ambiguity at the LM) and decode errors compound over the sentence.
+
+Interpretation: SS-TL improves CER for both experiments (paired improvement on
+most subjects), and the common_8 corpus is harder for the current LM (the
+classes {n,i}/{t,r}/{e,o}/{s,a} make mid-sentence disambiguation harder than
+asl_8's very skewed {e,t}/{h,f} groups). The distance from the one-hot ceiling
+(0.147/0.182) to the EEG-fed numbers is what a better EEG model can still win.
+
+Reproduce: switch the `experiment` constant in
+`scripts/end_to_end/decode_sentences.py` and run
+`.venv/bin/python scripts/end_to_end/decode_sentences.py`
+(~15 min per experiment on CPU; results merge into `figures/e2e_cer_results.json`).
 
 ## Rules for fair claims (applies to everything above)
 
