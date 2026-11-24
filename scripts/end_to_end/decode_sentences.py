@@ -19,6 +19,11 @@ Two calibration columns are scored on the same subject x sentence grid:
 2. ss-tl: the checkpoint fine-tuned on the subject's first calib_fraction of
    each class (~68.7%), same recipe as finetune_eegnet.py
 
+A High-Gamma column reuses the same sentences, LM checkpoints and mapping rule
+with the within-person Schirrmeister models: each subject's checkpoint already
+stores the softmax probabilities of its 160 test trials, so no EEG forward pass
+is needed (at ~90-95% test accuracy the nearest LM checkpoint is acc=0.9).
+
 A one-hot sanity check runs first, with the LM checkpoint trained on perfect
 (acc=1.0) synthetic inputs: feeding the true gesture class with probability 1
 per letter must land near the sweep's acc=1.0 CER (~0.17 for common_8_letters,
@@ -87,6 +92,35 @@ gesture_to_physio = {
     "common_8_letters": {0: 3, 1: 0, 2: 2, 3: 1},
     "asl_8_letters": {0: 2, 1: 3, 2: 0, 3: 1},
 }
+
+# --- High-Gamma column -------------------------------------------------------
+# The within-person dataset has its own trained model per subject, and every
+# ckpt stores the (160, 4) softmax probabilities of the 160 test trials plus
+# the true labels. The classes are the same four limb classes, in the
+# trainers' order (right_hand, left_hand, rest, feet).
+#
+# Same worst-class -> least-common-letter-group rule as the PhysioNet mapping
+# above, applied to the deep 0 Hz confusion matrix (recall ascending: rest
+# 0.850 < left 0.907 < right 0.914 < feet 0.927):
+#   common_8_letters: 0={n,i} 13.7 < 3={s,a} 14.5 < 1={t,r} 15.1 < 2={e,o} 20.2
+#   asl_8_letters: 1={h,f} 8.3 < 3={o,c} 10.3 < 2={i,r} 13.0 < 0={e,t} 21.8
+gesture_to_high_gamma = {
+    "common_8_letters": {0: 2, 1: 0, 2: 3, 3: 1},
+    "asl_8_letters": {0: 3, 1: 2, 2: 0, 3: 1},
+}
+
+# (column name, ckpt prefix, seed). Add more rows to score other configs; all
+# four configs are 86.5-92.9% test, so the acc=0.9 LM is nearest for every one.
+high_gamma_configs = [
+    ("high_gamma deep 0 Hz", "deep_crop_motor44_lowcut0", 0),
+]
+high_gamma_ckpt_dir = Path(
+    "~/Documents/research/NORA/ckpts/high_gamma/crop"
+).expanduser()
+high_gamma_subjects = list(range(1, 15))
+high_gamma_lm_ckpt_accuracy = 0.9
+high_gamma_class_order = ["right_hand", "left_hand", "rest", "feet"]
+
 
 with open("config/language_model.yaml", "r") as config_file:
     lm_config = yaml.safe_load(config_file)
@@ -282,7 +316,10 @@ def decode_sentences(
 
 
 def build_features(
-    gesture_classes: list[int], max_len: int, pools: dict[int, np.ndarray] | None = None
+    gesture_classes: list[int],
+    max_len: int,
+    pools: dict[int, np.ndarray] | None = None,
+    mapping: dict[int, int] | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
     """
     Builds the (num_draws, max_len, 4) feature batch and mask for one sentence.
@@ -291,10 +328,12 @@ def build_features(
     gesture classes - the input format the LM was trained on (see
     make_placeholder_feature_sequences). Each row comes from a real trial: a
     random draw from that trial's class pool, with its softmax columns
-    reordered from PhysioNet classes (left, right, rest, feet) to the
-    experiment's gesture classes via gesture_to_physio. pools=None gives
-    true-class one-hot rows instead, for the sanity check.
+    reordered from the EEG classes to the experiment's gesture classes via
+    mapping (default: the PhysioNet map; the High-Gamma column passes its own).
+    pools=None gives true-class one-hot rows instead, for the sanity check.
     """
+    if mapping is None:
+        mapping = gesture_to_physio[experiment]
     features = np.zeros((num_draws, max_len, 4), dtype=np.float32)  # (num_draws, T, 4)
     feature_masks = np.zeros((num_draws, max_len), dtype=np.int64)  # (num_draws, T)
 
@@ -303,14 +342,14 @@ def build_features(
             if pools is None:
                 features[draw, t, gesture_cls] = 1.0
             else:
-                physio_probs = pools[gesture_to_physio[experiment][gesture_cls]][
-                    rng.randrange(
-                        len(pools[gesture_to_physio[experiment][gesture_cls]])
-                    )
-                ]  # (4,) softmax over physio classes
+                eeg_cls = mapping[gesture_cls]
+                eeg_probs = pools[eeg_cls][
+                    rng.randrange(len(pools[eeg_cls]))
+                ]  # (4,) softmax over EEG classes
                 for gesture_cls_i in range(4):
-                    physio_cls = gesture_to_physio[experiment][gesture_cls_i]
-                    features[draw, t, gesture_cls_i] = physio_probs[physio_cls]
+                    features[draw, t, gesture_cls_i] = eeg_probs[
+                        mapping[gesture_cls_i]
+                    ]
 
             feature_masks[draw, t] = 1
 
@@ -321,6 +360,7 @@ def stack_sentence_features(
     gesture_classes_all: list[list[int]],
     max_len: int,
     pools: dict[int, np.ndarray] | None = None,
+    mapping: dict[int, int] | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
     """
     Stacks build_features over every test sentence into one decode batch, so
@@ -329,11 +369,103 @@ def stack_sentence_features(
     """
     features, feature_masks = zip(
         *(
-            build_features(gesture_classes, max_len, pools)
+            build_features(gesture_classes, max_len, pools, mapping)
             for gesture_classes in gesture_classes_all
         )
     )
     return np.concatenate(features), np.concatenate(feature_masks)
+
+
+# --- High-Gamma column: per-subject models, same sentences and LM -----------
+
+
+def run_high_gamma_columns(
+    true_strs: list[str],
+    gesture_classes_all: list[list[int]],
+    max_features_len: int,
+    max_decode_len: int,
+) -> dict:
+    """
+    Decodes the same LM test sentences from High-Gamma within-person models.
+
+    Each config is one model per subject; the ckpt already holds the softmax
+    probabilities of that subject's 160 test trials, so no EEG forward pass is
+    needed. Per letter we draw a random trial from the true class's pool (the
+    same simulation Plan A runs for PhysioNet), reorder its columns with
+    gesture_to_high_gamma, and feed the (T, 4) probability sequence to the LM.
+    """
+    hg_models = {
+        name: load_lm(high_gamma_lm_ckpt_accuracy)
+        for name, _, _ in high_gamma_configs
+    }
+    columns = {}
+
+    for name, prefix, seed in high_gamma_configs:
+        per_subject_cer, per_subject_letter_acc = [], []
+
+        for subject in high_gamma_subjects:
+            ckpt_path = (
+                high_gamma_ckpt_dir / f"{prefix}_subject{subject}_seed{seed}.pth"
+            )
+            ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=False)
+            assert ckpt["finished"], f"{ckpt_path.name} is unfinished"
+
+            probs, y_test = ckpt["probs"], ckpt["y_test"]  # (160, 4), (160,)
+            pools = {cls: probs[y_test == cls] for cls in range(4)}
+            features, feature_masks = stack_sentence_features(
+                gesture_classes_all,
+                max_features_len,
+                pools,
+                gesture_to_high_gamma[experiment],
+            )
+            pred_strs = decode_sentences(
+                hg_models[name], features, feature_masks, max_decode_len
+            )
+
+            subject_cer, subject_letter_acc = [], []
+            for true_str_idx, true_str in enumerate(true_strs):
+                true_draws = pred_strs[
+                    true_str_idx * num_draws : (true_str_idx + 1) * num_draws
+                ]
+                subject_cer.extend(
+                    compute_cer(pred, true_str) for pred in true_draws
+                )
+                subject_letter_acc.extend(
+                    sum(p == t for p, t in zip(pred, true_str)) / len(true_str)
+                    for pred in true_draws
+                )
+
+            per_subject_cer.append(float(np.mean(subject_cer)))
+            per_subject_letter_acc.append(float(np.mean(subject_letter_acc)))
+            print(
+                f"{name} subject {subject} ({len(y_test)} test trials): "
+                f"CER {per_subject_cer[-1]:.3f}"
+            )
+
+        columns[name] = {
+            "mean_cer": float(np.mean(per_subject_cer)),
+            "std_cer": float(np.std(per_subject_cer)),
+            "mean_letter_acc": float(np.mean(per_subject_letter_acc)),
+            "std_letter_acc": float(np.std(per_subject_letter_acc)),
+            "per_subject_cer": per_subject_cer,
+        }
+        print(
+            f"{Colors.OKGREEN}{name}: CER {np.mean(per_subject_cer):.3f} "
+            f"+- {np.std(per_subject_cer):.3f}, letter acc "
+            f"{np.mean(per_subject_letter_acc):.3f} "
+            f"+- {np.std(per_subject_letter_acc):.3f} "
+            f"(mean +- std over subjects){Colors.ENDC}"
+        )
+
+    return {
+        "num_subjects": len(high_gamma_subjects),
+        "num_sentences": len(true_strs),
+        "num_draws": num_draws,
+        "lm_ckpt_accuracy": high_gamma_lm_ckpt_accuracy,
+        "classes": high_gamma_class_order,
+        "gesture_to_high_gamma": gesture_to_high_gamma[experiment],
+        "columns": columns,
+    }
 
 
 if __name__ == "__main__":
@@ -497,6 +629,12 @@ if __name__ == "__main__":
                 )
             )
 
+    # --- High-Gamma column: same sentences, within-person ckpt probabilities -
+
+    hg_results = run_high_gamma_columns(
+        true_strs, gesture_classes_all, max_features_len, max_decode_len
+    )
+
     # --- results -------------------------------------------------------------
 
     results = {
@@ -536,5 +674,6 @@ if __name__ == "__main__":
     output_path.parent.mkdir(exist_ok=True)
     saved = json.loads(output_path.read_text()) if output_path.exists() else {}
     saved[experiment] = results
+    saved[f"{experiment}_high_gamma"] = hg_results
     output_path.write_text(json.dumps(saved, indent=2))
     print(f"{Colors.OKGREEN}saved {output_path}{Colors.ENDC}")
