@@ -35,8 +35,8 @@ class HandClassifier(nn.Module):
 class HandClassifierDataset(torch.utils.data.Dataset):
     def __init__(
         self,
-        data_path: str = "~/Documents/research/recordings/videos/trial_5/part_3/part_3_hands.npy",
-        labels_path: str = "~/Documents/research/recordings/videos/trial_5/part_3/part_3_labels.npy",
+        data_path: str = "~/Documents/academic/research/recordings/videos/trial_5/part_3/part_3_hands.npy",
+        labels_path: str = "~/Documents/academic/research/recordings/videos/trial_5/part_3/part_3_labels.npy",
         seq_len: int = 900,
     ) -> None:
 
@@ -81,7 +81,7 @@ epochs = 5000
 
 hand_dataloader = DataLoader(hand_dataset, batch_size=32, shuffle=True)
 
-save_ckpt_path = "~/Documents/research/hand_classifier/hand_classifier.pth"
+save_ckpt_path = "~/Documents/academic/research/hand_classifier/hand_classifier.pth"
 
 
 def train():

@@ -22,6 +22,6 @@ epochs: 10000
 
 run_name: lm_normal_relu
 # use_ckpt_path: /var/log/thavamount/eeg_ckpts/eeg_lm/eeg_llm.pth
-use_ckpt_path: /Users/ojasprabhune/Documents/research/NORA/ckpts/lm/normal/lm_normal_epoch_4750.pth
-save_ckpt_path: /Users/ojasprabhune/Documents/research/NORA/ckpts/lm/normal/lm_normal_relu
+use_ckpt_path: /Users/ojasprabhune/Documents/academic/research/NORA/ckpts/lm/normal/lm_normal_epoch_4750.pth
+save_ckpt_path: /Users/ojasprabhune/Documents/academic/research/NORA/ckpts/lm/normal/lm_normal_relu
 save_every: 250

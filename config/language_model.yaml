@@ -38,10 +38,10 @@ run_name: lm_4c_8l
 save_every: 5000
 
 save_ckpt_path: null
-# save_ckpt_path: /Users/ojasprabhune/Documents/research/NORA/ckpts/lm/
+# save_ckpt_path: /Users/ojasprabhune/Documents/academic/research/NORA/ckpts/lm/
 
 use_ckpt_path: null
-# use_ckpt_path: /Users/ojasprabhune/Documents/research/NORA/ckpts/lm/
+# use_ckpt_path: /Users/ojasprabhune/Documents/academic/research/NORA/ckpts/lm/
 
 # --- inference ---------------------------------
 

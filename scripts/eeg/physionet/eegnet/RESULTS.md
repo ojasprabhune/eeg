@@ -13,7 +13,7 @@ Nothing here was run from an edited copy of a script.
   (480 samples) from the cue, 64 channels, 160 Hz. Rest = 20 windows from
   baseline run 01; imagined left fist / right fist from runs 4/8/12; imagined
   both feet from runs 6/10/14 (both fists dropped). Subjects S088/S092/S100/S104
-  excluded like Wang → 105 subjects. Saved dataset: `~/Documents/research/NORA/recordings/physio_net/dataset/`
+  excluded like Wang → 105 subjects. Saved dataset: `~/Documents/academic/research/NORA/recordings/physio_net/dataset/`
   (meta: 9,330 epochs, label counts [2406, 2362, 2180, 2382]).
 - **Model**: EEGNet-8,2 (3,092 params; kernel 128, pools (1,8)/(1,8),
   separable 16, Dropout 0.2, max-norm 1.0 depthwise / 0.25 dense).
@@ -24,7 +24,7 @@ Nothing here was run from an edited copy of a script.
 - **Scripts**: `train_eegnet.py` (cross-subject training, logs to wandb project
   `eeg`, wandb group `eegnet_physionet_imagined_raw`), `finetune_eegnet.py`
   (per-subject calibration; prints results, no wandb).
-- **Checkpoints**: `~/Documents/research/NORA/ckpts/eegnet/eegnet_eegnet_physionet_imagined_raw_fold{0-4}.pth`
+- **Checkpoints**: `~/Documents/academic/research/NORA/ckpts/eegnet/eegnet_eegnet_physionet_imagined_raw_fold{0-4}.pth`
   (+ `_epoch_50` / `_epoch_100` intermediate saves).
 
 ## Cross-subject (no calibration) — the hard benchmark
@@ -179,11 +179,11 @@ split, so the wiring is correct.
 
 ### Language model checkpoints (rerun 2026-11-03, current class mapping)
 
-The LM sweep checkpoints in `~/Documents/research/NORA/ckpts/lm/` were retrained
+The LM sweep checkpoints in `~/Documents/academic/research/NORA/ckpts/lm/` were retrained
 under the **current** `gesture_experiments` classes (the `common_8_letters`
 grouping was redesigned after the original sweep; models trained before the
 redesign decode garbage under the current mapping). Old pre-redesign models are
-kept in `~/Documents/research/NORA/ckpts/lm_old_mapping/`. New numbers duplicate
+kept in `~/Documents/academic/research/NORA/ckpts/lm_old_mapping/`. New numbers duplicate
 the stored `cer` field of each checkpoint and `figures/results.json`:
 
 | input acc | common_8_letters | asl_8_letters |

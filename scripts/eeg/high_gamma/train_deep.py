@@ -13,7 +13,7 @@ dataset (Schirrmeister et al. 2017), following example.py closely:
 - `hard_stop` (normally None, set by run_overnight.py): wall-clock time after
   which a subject stops training mid-run with its best-valid weights; a ckpt
   written that way is marked unfinished and retrains on the next run
-- `stop_file`: `touch ~/Documents/research/NORA/ckpts/high_gamma/STOP` stops a
+- `stop_file`: `touch ~/Documents/academic/research/NORA/ckpts/high_gamma/STOP` stops a
   run cleanly the same way (checked every epoch, between subjects and between
   configs); run_overnight.py clears a leftover file at startup
 - two-phase training, exactly example.py's `run_after_early_stop`: after the
@@ -59,9 +59,9 @@ valid_fraction = 0.2  # paper's 80/20 split of the cleaned train trials in recor
 seeds = [0]
 subjects = list(range(1, 15))  # edit to a few subjects for a quick check
 hard_stop = None  # set by run_overnight.py: stop training at this wall-clock time; unfinished subjects retrain on the next run
-stop_file = Path("~/Documents/research/NORA/ckpts/high_gamma/STOP").expanduser()  # touch this file to stop the run cleanly at the next epoch
+stop_file = Path("~/Documents/academic/research/NORA/ckpts/high_gamma/STOP").expanduser()  # touch this file to stop the run cleanly at the next epoch
 device = "mps"
-save_dir = Path("~/Documents/research/NORA/ckpts/high_gamma/crop").expanduser()
+save_dir = Path("~/Documents/academic/research/NORA/ckpts/high_gamma/crop").expanduser()
 results_dir = Path("figures/high_gamma")
 
 class_names = ["right_hand", "left_hand", "rest", "feet"]

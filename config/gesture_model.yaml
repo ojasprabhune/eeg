@@ -24,5 +24,5 @@ epochs: 500
 
 use_ckpt_path: null
 save_ckpt_path: null
-# save_ckpt_path: /Users/ojasprabhune/Documents/research/NORA/ckpts/gesture/gesture_model
+# save_ckpt_path: /Users/ojasprabhune/Documents/academic/research/NORA/ckpts/gesture/gesture_model
 save_every: 50

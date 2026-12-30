@@ -19,8 +19,8 @@ np.seterr(all="ignore")
 
 
 def load_physionet_data(
-    save_path: str = "/Users/ojasprabhune/Documents/research/NORA/recordings/physio_net/dataset",
-    recordings_path: str = "/Users/ojasprabhune/Documents/research/NORA/recordings/physio_net",
+    save_path: str = "/Users/ojasprabhune/Documents/academic/research/NORA/recordings/physio_net/dataset",
+    recordings_path: str = "/Users/ojasprabhune/Documents/academic/research/NORA/recordings/physio_net",
     split: str = "subject",
     k: int = 1,
     fold: int = 0,

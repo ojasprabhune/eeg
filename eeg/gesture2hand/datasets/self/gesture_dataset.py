@@ -37,7 +37,7 @@ class GestureDataset(Dataset):
     def __init__(
         self,
         experiment: str,
-        recordings_path: str = "/Users/ojasprabhune/Documents/research/NORA/recordings/lsl/sub-P001/ses-S002/",
+        recordings_path: str = "/Users/ojasprabhune/Documents/academic/research/NORA/recordings/lsl/sub-P001/ses-S002/",
         mode: str = "train",
         k: int = 1,
         fold: int = 0,

@@ -18,7 +18,7 @@ import pandas as pd
 import scipy.signal
 
 
-download_root = Path("~/Documents/research/NORA/recordings/high_gamma").expanduser()
+download_root = Path("~/Documents/academic/research/NORA/recordings/high_gamma").expanduser()
 dataset_root = download_root / "dataset"
 mat_root = download_root / "hgd_mat"
 mat_url_base = "https://gin.g-node.org/robintibor/high-gamma-dataset/raw/master/data"

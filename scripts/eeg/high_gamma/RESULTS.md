@@ -9,9 +9,9 @@ subject).
 ## Shared setup
 
 - **Dataset**: High-Gamma Dataset, the GIN BBCI `.mat` full files
-  (`~/Documents/research/NORA/recordings/high_gamma/hgd_mat/`, built by
+  (`~/Documents/academic/research/NORA/recordings/high_gamma/hgd_mat/`, built by
   `data/build_dataset.py` into per-subject npys +
-  `meta.json` in `~/Documents/research/NORA/recordings/high_gamma/dataset/`).
+  `meta.json` in `~/Documents/academic/research/NORA/recordings/high_gamma/dataset/`).
   Train trials per subject (after the release's own bad-trial removals):
   320 / 813 / 880 / 897 / 720 / 880 / 880 / 654 / 880 / 880 / 880 / 880 / 800 / 880
   for subjects 1-14; test = the identical 2-run 160-trial file for every
@@ -171,7 +171,7 @@ above:
   when recomputed: 86.3 → 87.1)
 
 Night-1 checkpoints (phase-1-only protocol) are archived in
-`~/Documents/research/NORA/ckpts/high_gamma/crop_phase1/` (with the night-1
+`~/Documents/academic/research/NORA/ckpts/high_gamma/crop_phase1/` (with the night-1
 jsons). Night 2 (2026-11-16→17) completed both deep configs; night 3
 (2026-11-17→18) completed shallow 4 Hz (14/14) and got shallow 0 Hz to 12/14.
 A daytime continuation on 2026-11-18 (08:40→15:04, stopped cleanly with the
@@ -182,7 +182,7 @@ got deep 4 Hz seed 2 to 9/14 before the 7:50 hard stop. A daytime continuation
 on 2026-11-19 finished deep 4 Hz seed 2 (subjects 10-14), completing the deep
 3-seed grid.
 
-Saved under `~/Documents/research/NORA/ckpts/high_gamma/crop/` with `*_crop_*`
+Saved under `~/Documents/academic/research/NORA/ckpts/high_gamma/crop/` with `*_crop_*`
 names and wandb groups `shallow_crop_*` / `deep_crop_*`; reruns resume finished
 subjects from their ckpts automatically. The v1 whole-trial tables above stay
 as the documented simpler variant.
@@ -378,7 +378,7 @@ mistakes: right↔left hand 78 = 35%, rest→hands 54 = 24%):
 
 86.3% ± 8.9% as measured (mean-softmax eval), 87.1% recomputed under the
 paper's mean-log-softmax eval; ckpts + json archived in
-`~/Documents/research/NORA/ckpts/high_gamma/crop_phase1/`. Its table:
+`~/Documents/academic/research/NORA/ckpts/high_gamma/crop_phase1/`. Its table:
 
 | subject | valid | best epoch | test |
 |---|---|---|---|
@@ -562,7 +562,7 @@ mistakes: right↔left hand 78 = 33%, rest↔hands 69 = 29%):
 ### Night-1 phase-1-only run (superseded, kept for comparison)
 
 88.0% ± 8.3% as measured (mean-softmax), 88.4% recomputed (mean-log); ckpts +
-json archived in `~/Documents/research/NORA/ckpts/high_gamma/crop_phase1/`.
+json archived in `~/Documents/academic/research/NORA/ckpts/high_gamma/crop_phase1/`.
 Its table:
 
 | subject | valid | best epoch | test |

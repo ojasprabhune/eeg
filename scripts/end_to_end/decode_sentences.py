@@ -72,7 +72,7 @@ device = "cpu"
 lm_ckpt_accuracy = {"no calibration": 0.6, "ss-tl": 0.7}
 # same dir run_sweep.sh saves to (SWEEP_CKPT_DIR); the pre-mapping-redesign
 # sweep models moved to the sibling lm_old_mapping/
-lm_ckpt_dir = Path("~/Documents/research/NORA/ckpts/lm").expanduser()
+lm_ckpt_dir = Path("~/Documents/academic/research/NORA/ckpts/lm").expanduser()
 
 # the one-hot sanity check goes through the perfect-accuracy checkpoint, since
 # that is the model which produced the sweep's acc=1.0 CER numbers
@@ -115,7 +115,7 @@ high_gamma_configs = [
     ("high_gamma deep 0 Hz", "deep_crop_motor44_lowcut0", 0),
 ]
 high_gamma_ckpt_dir = Path(
-    "~/Documents/research/NORA/ckpts/high_gamma/crop"
+    "~/Documents/academic/research/NORA/ckpts/high_gamma/crop"
 ).expanduser()
 high_gamma_subjects = list(range(1, 15))
 high_gamma_lm_ckpt_accuracy = 0.9

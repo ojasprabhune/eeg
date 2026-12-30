@@ -18,7 +18,7 @@ hard_stop = datetime(2026, 11, 20, 7, 50)
 
 # touch this file to stop the whole chain cleanly at the next epoch (the
 # current subject saves its best-so-far weights and retrains on the next run)
-stop_file = Path("~/Documents/research/NORA/ckpts/high_gamma/STOP").expanduser()
+stop_file = Path("~/Documents/academic/research/NORA/ckpts/high_gamma/STOP").expanduser()
 if stop_file.exists():  # leftover from an earlier stop would halt this run immediately
     stop_file.unlink()
     print("cleared the stale STOP file")
