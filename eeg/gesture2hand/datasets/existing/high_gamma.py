@@ -137,13 +137,13 @@ def prepare_trials(subject: int, side: str = "train", channel_set: str = "motor4
     sig = np.ascontiguousarray(standardized.T.astype(np.float32))
 
     i0 = np.round(t_ms * target_sfreq / 1000).astype(int)
-    start = int(epoch_start_ms * target_sfreq / 1000)  # -250
+    start = int(epoch_start_ms * target_sfreq / 1000)  # -125
     n_times = int((epoch_end_ms - epoch_start_ms) * target_sfreq / 1000)  # 1125
-    assert (i0 - start >= 0).all() and (i0 - start + n_times <= sig.shape[1]).all(), "trial outside recording"
+    assert (i0 + start >= 0).all() and (i0 + start + n_times <= sig.shape[1]).all(), "trial outside recording"
     x = np.empty((len(i0), len(keep_names), n_times), np.float32)  # (N, C, 1125)
-    for i, trial_start in enumerate(i0 - start):
+    for i, trial_start in enumerate(i0 + start):
         x[i] = sig[:, trial_start : trial_start + n_times]
-    mask = clean_trial_mask(signal[keep_idx], t_ms)
+    mask = clean_trial_mask(signal, t_ms)  # all 128 channels decide, like example.py, not just the 44 kept
     if clean:
         x, labels = x[mask], labels[mask]
     return x, labels, keep_names, mask

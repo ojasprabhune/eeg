@@ -172,6 +172,7 @@ def train(input_type: str, fold: int) -> float:
     dummy_batch = features.transpose(0, 1).unsqueeze(0).unsqueeze(0)  # (1, 1, C, T)
     with torch.no_grad():
         model(dummy_batch)
+    model.init_like_keras()
 
     param_count = sum(p.numel() for p in model.parameters() if p.requires_grad)
     print(f"Number of model parameters: {param_count:,}")
@@ -179,7 +180,7 @@ def train(input_type: str, fold: int) -> float:
     # --- optimizer ---
 
     loss_fn = nn.CrossEntropyLoss()
-    optimizer = torch.optim.Adam(model.parameters(), lr=base_lr)
+    optimizer = torch.optim.Adam(model.parameters(), lr=base_lr, eps=1e-7)  # Keras's eps
     # paper schedule: 0.01 -> 0.001 at epoch 20 -> 0.0001 at epoch 50
     scheduler = torch.optim.lr_scheduler.MultiStepLR(
         optimizer, milestones=[20, 50], gamma=0.1

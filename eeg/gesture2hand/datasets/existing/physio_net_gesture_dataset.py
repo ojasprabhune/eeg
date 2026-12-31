@@ -19,7 +19,7 @@ np.seterr(all="ignore")
 
 
 def load_physionet_data(
-    save_path: str = "/Users/ojasprabhune/Documents/academic/research/NORA/recordings/physio_net/dataset",
+    save_path: str = "/Users/ojasprabhune/Documents/academic/research/NORA/recordings/physio_net/dataset_wang",
     recordings_path: str = "/Users/ojasprabhune/Documents/academic/research/NORA/recordings/physio_net",
     split: str = "subject",
     k: int = 1,
@@ -174,8 +174,7 @@ def load_physionet_data(
         unique_subjects = unique_subjects[
             ~np.isin(unique_subjects, ["S088", "S092", "S100", "S104"])
         ]
-        rng = np.random.RandomState(42)
-        rng.shuffle(unique_subjects)
+        # no shuffling: folds are S001-S021 etc. in order, like Wang's KFold
 
         if k == 1:
             # no folding: 80% of subjects train, 20% val
@@ -183,7 +182,7 @@ def load_physionet_data(
             train_subjects = unique_subjects[:split_idx]
             val_subjects = unique_subjects[split_idx:]
         else:
-            # k-fold: cut the shuffled subjects into k (almost) equal chunks.
+            # k-fold: cut the subjects into k (almost) equal chunks.
             # chunk number `fold` is val, the other k - 1 chunks are train
             subject_chunks = np.array_split(unique_subjects, k)
             val_subjects = subject_chunks[fold]
@@ -408,6 +407,8 @@ def _epoch_recording(
         # event[0] is the sample index of the event
         # raw.first_samp is the sample index of the first sample in the raw data
         cls = event_codes[event[2]]
+        if labels.count(cls) >= 7:  # Wang keeps the first 7 trials per class per run
+            continue
         onset_raw = event[0] - raw.first_samp + round(epoch_start_sec * sfreq)
         onset_time = onset_raw / sfreq
         onset_bp = int(np.searchsorted(bp_times, onset_time))

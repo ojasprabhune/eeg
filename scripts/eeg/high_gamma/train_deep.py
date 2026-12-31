@@ -2,10 +2,10 @@
 Trains the paper's DeepConvNet (Deep4Net) within-person on the High-Gamma
 dataset (Schirrmeister et al. 2017), following example.py closely:
 
-- crop training: every epoch each training trial contributes one random
-  1000-sample window (example.py instead slices every window position of
-  every trial each epoch, which is ~20x more steps per epoch; random window
-  sampling is the modern braindecode equivalent and reaches the same numbers)
+- crop training: every epoch uses all windows needed to cover each trial (two
+  1000-sample windows, starting at samples 0 and 125)
+- dense predictions (example.py's to_dense_prediction_model): strides become
+  dilations, so one window gives 479 overlapping predictions instead of 6
 - NLL over the mean of the log softmax across the window's output positions
   (exactly example.py's loss function)
 - up to 800 epochs, early stop after 80 epochs without valid improvement,
@@ -19,7 +19,7 @@ dataset (Schirrmeister et al. 2017), following example.py closely:
 - two-phase training, exactly example.py's `run_after_early_stop`: after the
   early stop, reset to the best weights AND optimizer state and continue
   training on train+valid combined (~25% more data) until the valid loss falls
-  to the phase-1 best train loss, capped at 2x the best epoch; the phase-2
+  to the phase-1 best train loss, capped at 2x the best epoch in total; the phase-2
   weights at the stop are the final model
 
 The architecture is the old braindecode Deep4Net with final_conv_length=2:
@@ -61,8 +61,8 @@ subjects = list(range(1, 15))  # edit to a few subjects for a quick check
 hard_stop = None  # set by run_overnight.py: stop training at this wall-clock time; unfinished subjects retrain on the next run
 stop_file = Path("~/Documents/academic/research/NORA/ckpts/high_gamma/STOP").expanduser()  # touch this file to stop the run cleanly at the next epoch
 device = "mps"
-save_dir = Path("~/Documents/academic/research/NORA/ckpts/high_gamma/crop").expanduser()
-results_dir = Path("figures/high_gamma")
+save_dir = Path("~/Documents/academic/research/NORA/ckpts/high_gamma/crop_window_fixed").expanduser()
+results_dir = Path("figures/high_gamma/window_fixed")
 
 class_names = ["right_hand", "left_hand", "rest", "feet"]
 
@@ -92,17 +92,18 @@ class DeepConvNet(nn.Module):
         self.conv_spatial = nn.Conv2d(first_filters, first_filters, (num_channels, 1), bias=False)  # full conv (not depthwise) per the old deep4.py
         self.batch_norm = nn.BatchNorm2d(first_filters, eps=1e-5)  # single shared bn after both convs
         self.elu = nn.ELU()
-        self.max_pool = nn.MaxPool2d((1, pool_window), (1, pool_stride))
+        # strides are replaced by dilations (3, 9, 27, 81), so every time position gets a prediction
+        self.pools = nn.ModuleList([nn.MaxPool2d((1, pool_window), stride=1, dilation=(1, pool_stride**i)) for i in range(4)])
         self.block2_dropout = nn.Dropout(dropout)
-        self.block2_filters = nn.Conv2d(first_filters, filters_2, (1, later_kern_length), bias=False)
+        self.block2_filters = nn.Conv2d(first_filters, filters_2, (1, later_kern_length), dilation=(1, pool_stride), bias=False)
         self.block2_norm = nn.BatchNorm2d(filters_2, eps=1e-5)
         self.block3_dropout = nn.Dropout(dropout)
-        self.block3_filters = nn.Conv2d(filters_2, filters_3, (1, later_kern_length), bias=False)
+        self.block3_filters = nn.Conv2d(filters_2, filters_3, (1, later_kern_length), dilation=(1, pool_stride**2), bias=False)
         self.block3_norm = nn.BatchNorm2d(filters_3, eps=1e-5)
         self.block4_dropout = nn.Dropout(dropout)
-        self.block4_filters = nn.Conv2d(filters_3, filters_4, (1, later_kern_length), bias=False)
+        self.block4_filters = nn.Conv2d(filters_3, filters_4, (1, later_kern_length), dilation=(1, pool_stride**3), bias=False)
         self.block4_norm = nn.BatchNorm2d(filters_4, eps=1e-5)
-        self.final_filters = nn.Conv2d(filters_4, num_classes, (1, final_conv_length))
+        self.final_filters = nn.Conv2d(filters_4, num_classes, (1, final_conv_length), dilation=(1, pool_stride**4))
         torch.nn.init.xavier_uniform_(self.conv_time.weight, gain=1)  # xavier init, same as the old code
         torch.nn.init.xavier_uniform_(self.conv_spatial.weight, gain=1)
         for block_filters, block_norm in [(self.block2_filters, self.block2_norm),
@@ -119,14 +120,14 @@ class DeepConvNet(nn.Module):
         out = self.conv_time(x)  # (B, 25, C, T - 9)
         out = self.conv_spatial(out)  # (B, 25, 1, T - 9)
         out = self.elu(self.batch_norm(out))
-        out = self.max_pool(out)  # (B, 25, 1, (T - 9) / 3)
-        for drop, conv, norm in [(self.block2_dropout, self.block2_filters, self.block2_norm),
-                                 (self.block3_dropout, self.block3_filters, self.block3_norm),
-                                 (self.block4_dropout, self.block4_filters, self.block4_norm)]:
+        out = self.pools[0](out)  # (B, 25, 1, T - 11)
+        for pool, drop, conv, norm in [(self.pools[1], self.block2_dropout, self.block2_filters, self.block2_norm),
+                                 (self.pools[2], self.block3_dropout, self.block3_filters, self.block3_norm),
+                                 (self.pools[3], self.block4_dropout, self.block4_filters, self.block4_norm)]:
             out = drop(out)
             out = self.elu(norm(conv(out)))
-            out = self.max_pool(out)  # (B, filters, 1, ~T / 81)
-        out = self.final_filters(out)  # (B, 4, 1, fewer window positions) logits per window position
+            out = pool(out)
+        out = self.final_filters(out)  # (B, 4, 1, T - 521) logits per window position
         return out.squeeze(2)
 
 
@@ -155,18 +156,20 @@ def crop_starts(n_samples: int, window: int, stride: int) -> list[int]:
 def trial_probs(model: DeepConvNet, x: torch.Tensor, positions: int) -> torch.Tensor:
     """(N, 4) per-trial probabilities, example.py's trial evaluation: every
     covering window contributes its per-position log-softmax, and the trial
-    prediction is the softmax of the mean log-softmax over all positions."""
+    prediction is the softmax of the mean log-softmax over all positions,
+    counting positions covered by two windows only once."""
     starts = crop_starts(x.shape[3], window_samples, positions)
     model.eval()
     summed_log = torch.zeros((len(x), 4), device=device)
+    covered = 0  # positions already counted by earlier windows
     with torch.no_grad():
         for window_start in starts:
             for batch_start in range(0, len(x), batch_size):
                 windows = x[batch_start : batch_start + batch_size, :, :,
                             window_start : window_start + window_samples]  # (B, 1, C, 1000)
-                summed_log[batch_start : batch_start + batch_size] += torch.log_softmax(model(windows), dim=1).sum(dim=2)
-    n_total = len(starts) * positions
-    return torch.softmax(summed_log / n_total, dim=1)
+                summed_log[batch_start : batch_start + batch_size] += torch.log_softmax(model(windows), dim=1)[:, :, covered - window_start:].sum(dim=2)
+            covered = window_start + positions
+    return torch.softmax(summed_log / covered, dim=1)
 
 
 def trial_acc(model: DeepConvNet, x: torch.Tensor, y: torch.Tensor, positions: int) -> float:
@@ -175,20 +178,22 @@ def trial_acc(model: DeepConvNet, x: torch.Tensor, y: torch.Tensor, positions: i
 
 
 def train_one_epoch(model: DeepConvNet, x: torch.Tensor, y: torch.Tensor,
-                    optimizer, loss_fn) -> float:
+                    positions: int, optimizer, loss_fn) -> float:
     """One crop-training epoch over the whole (x, y): every trial contributes
-    one random 1000-sample window, NLL on the mean log-softmax over the
+    all its covering 1000-sample windows, NLL on the mean log-softmax over the
     window's output positions. Returns the mean batch loss."""
     model.train()
-    perm = torch.randperm(len(y), device=device)  # new random order every epoch
-    window_starts = torch.randint(0, x.shape[3] - window_samples + 1, (len(y),), device=device)  # one random window per trial this epoch
+    starts = crop_starts(x.shape[3], window_samples, positions)  # [0, 125]
+    perm = torch.randperm(len(y) * len(starts))  # new random order of all (trial, window) pairs every epoch
+    batches = perm.tensor_split(max(1, len(perm) // batch_size))  # equal-sized batches, no tiny last one
     epoch_loss = 0.0
-    for start in range(0, len(y), batch_size):
-        batch = perm[start : start + batch_size]
+    for pairs in batches:
+        batch = pairs % len(y)  # which trial
         windows = torch.stack(
-            [x[i, :, :, s : s + window_samples]
-             for i, s in zip(batch.tolist(), window_starts[batch].tolist())]
+            [x[i, :, :, starts[w] : starts[w] + window_samples]
+             for i, w in zip(batch.tolist(), (pairs // len(y)).tolist())]
         )  # (B, 1, C, 1000)
+        batch = batch.to(device)
         log_probs = torch.log_softmax(model(windows), dim=1)  # (B, 4, positions)
         loss = loss_fn(log_probs.mean(dim=2), y[batch])
         optimizer.zero_grad()
@@ -196,7 +201,7 @@ def train_one_epoch(model: DeepConvNet, x: torch.Tensor, y: torch.Tensor,
         optimizer.step()
         apply_max_norm(model)
         epoch_loss += loss.item()
-    return epoch_loss / int(np.ceil(len(y) / batch_size))
+    return epoch_loss / len(batches)
 
 
 def eval_loss(model: DeepConvNet, x: torch.Tensor, y: torch.Tensor, positions: int, loss_fn) -> float:
@@ -267,7 +272,7 @@ def train_subject(subject: int, seed: int) -> dict:
 
     x_train, y_train, names, mask_train = prepare_trials(subject, "train", channel_set, low_cut_hz)
     x_train, y_train = x_train[mask_train], y_train[mask_train]
-    n_train = int(np.floor(len(y_train) * (1 - valid_fraction)))
+    n_train = round(len(y_train) * (1 - valid_fraction))
     x_valid, y_valid = x_train[n_train:], y_train[n_train:]
     x_train, y_train = x_train[:n_train], y_train[:n_train]
 
@@ -284,7 +289,7 @@ def train_subject(subject: int, seed: int) -> dict:
         group=f"deep_crop_{channel_set}_lowcut{low_cut_hz}",
         config={
             "architecture": "DeepConvNet",
-            "training": "random_window_crop",
+            "training": "dense_crop",
             "dataset": "high_gamma",
             "channel_set": channel_set,
             "low_cut_hz": low_cut_hz,
@@ -309,7 +314,7 @@ def train_subject(subject: int, seed: int) -> dict:
     param_count = sum(p.numel() for p in model.parameters() if p.requires_grad)
     dummy = torch.zeros(1, 1, len(names), window_samples, device=device)
     with torch.no_grad():
-        positions = int(model(dummy).shape[-1])  # window output positions = example.py's n_preds_per_input (6 for deep with final_conv_length=2)
+        positions = int(model(dummy).shape[-1])  # window output positions = example.py's n_preds_per_input (479)
     print(f"params: {param_count:,}, window positions: {positions}")
     run.log({"param_count": param_count, "positions_per_window": positions})
 
@@ -330,18 +335,17 @@ def train_subject(subject: int, seed: int) -> dict:
             print("stop requested, stopping this subject with the best-valid weights so far")
             finished = False
             break
-        train_loss = train_one_epoch(model, x_train, y_train, optimizer, loss_fn)
+        train_loss = train_one_epoch(model, x_train, y_train, positions, optimizer, loss_fn)
         valid_acc = trial_acc(model, x_valid, y_valid, positions)
         run.log({"epoch": epoch + 1, "train_loss": train_loss, "valid_acc": valid_acc})
-        if valid_acc > best_valid_acc:  # strictly: equal valid does not reset the counter, like example.py's NoDecrease
+        # like example.py: only a strict improvement resets the counter, but a tie still replaces the best weights
+        stale_epochs = 0 if valid_acc > best_valid_acc else stale_epochs + 1
+        if valid_acc >= best_valid_acc:
             best_valid_acc = valid_acc
             best_epoch = epoch + 1
             best_state = {key: value.detach().clone() for key, value in model.state_dict().items()}
             best_optimizer = deepcopy(optimizer.state_dict())
-            best_train_loss = train_loss
-            stale_epochs = 0
-        else:
-            stale_epochs += 1
+            best_train_loss = eval_loss(model, x_train, y_train, positions, loss_fn)  # dropout off, same measure as valid loss
         if (epoch + 1) % 20 == 0:
             print(f"epoch {epoch + 1}: valid {valid_acc:.3f}, best {best_valid_acc:.3f} @ epoch {best_epoch}")
         if stale_epochs >= patience:
@@ -363,12 +367,12 @@ def train_subject(subject: int, seed: int) -> dict:
         optimizer.load_state_dict(best_optimizer)
         x_all = torch.cat([x_train, x_valid])
         y_all = torch.cat([y_train, y_valid])
-        for epoch in range(2 * best_epoch):  # their anti-infinite-training cap
+        for epoch in range(best_epoch):  # their cap: 2x the best epoch in total, counting phase 1
             if stop_requested():
                 print("stop requested during phase 2")
                 finished = False
                 break
-            train_loss = train_one_epoch(model, x_all, y_all, optimizer, loss_fn)
+            train_loss = train_one_epoch(model, x_all, y_all, positions, optimizer, loss_fn)
             valid_loss = eval_loss(model, x_valid, y_valid, positions, loss_fn)  # valid is inside train now: example.py's monitored column
             run.log({"epoch": epoch + 1, "train_loss": train_loss, "valid_loss": valid_loss, "phase": 2})
             if (epoch + 1) % 20 == 0:

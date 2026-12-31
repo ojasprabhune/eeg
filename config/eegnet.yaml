@@ -23,5 +23,5 @@ base_lr: 0.01
 epochs: 100
 
 use_ckpt_path: null
-save_ckpt_path: /Users/ojasprabhune/Documents/academic/research/NORA/ckpts/eegnet/eegnet
+save_ckpt_path: /Users/ojasprabhune/Documents/academic/research/NORA/ckpts/eegnet_wang/eegnet
 save_every: 50

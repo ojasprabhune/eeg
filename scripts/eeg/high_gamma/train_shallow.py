@@ -57,8 +57,8 @@ subjects = [1, 4, 13]  # quick validation set for now: small-data (1), large-dat
 hard_stop = None  # set by run_overnight.py: stop training at this wall-clock time; unfinished subjects retrain on the next run
 stop_file = Path("~/Documents/academic/research/NORA/ckpts/high_gamma/STOP").expanduser()  # touch this file to stop the run cleanly at the next epoch
 device = "mps"
-save_dir = Path("~/Documents/academic/research/NORA/ckpts/high_gamma/crop").expanduser()
-results_dir = Path("figures/high_gamma")
+save_dir = Path("~/Documents/academic/research/NORA/ckpts/high_gamma/crop_window_fixed").expanduser()
+results_dir = Path("figures/high_gamma/window_fixed")
 
 class_names = ["right_hand", "left_hand", "rest", "feet"]
 

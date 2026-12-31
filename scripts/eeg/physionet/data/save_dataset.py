@@ -13,7 +13,7 @@ data = load_physionet_data(
 )
 dataset = PhysioNetGestureDataset(data)
 
-save_path = Path("~/Documents/academic/research/NORA/recordings/physio_net/dataset").expanduser()
+save_path = Path("~/Documents/academic/research/NORA/recordings/physio_net/dataset_wang").expanduser()
 save_path.mkdir(parents=True, exist_ok=True)
 
 np.save(save_path / "raw_epochs.npy", dataset.raw_epochs)
