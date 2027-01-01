@@ -67,9 +67,9 @@ calib_fraction = 2 / 3  # first part of each class calibrates (SS-TL), the rest 
 device = "cpu"
 
 # LM checkpoints exist per synthetic input accuracy (0.5-1.0). Pick the one
-# nearest to each column's headline EEG accuracy: no-calibration 64.7% -> 0.6,
-# ss-tl 68.7% -> 0.7.
-lm_ckpt_accuracy = {"no calibration": 0.6, "ss-tl": 0.7}
+# nearest to each column's headline EEG accuracy: no-calibration 65.2% -> 0.7,
+# ss-tl 67.1% -> 0.7.
+lm_ckpt_accuracy = {"no calibration": 0.7, "ss-tl": 0.7}
 # same dir run_sweep.sh saves to (SWEEP_CKPT_DIR); the pre-mapping-redesign
 # sweep models moved to the sibling lm_old_mapping/
 lm_ckpt_dir = Path("~/Documents/academic/research/NORA/ckpts/lm").expanduser()
@@ -82,15 +82,15 @@ sanity_lm_ckpt_accuracy = 1.0
 # (physio classes: 0 left, 1 right, 2 rest, 3 feet). Rule from the confusion
 # matrix: the worst class (lowest recall) takes the least common letter group,
 # second-worst takes the next-least-common group, and so on.
-# EEG recall ascending (worst first): feet 61.1, right 64.8, left 65.8, rest 67.6.
+# EEG recall ascending (worst first): feet 61.7, left 63.9, right 64.9, rest 70.6.
 # Letter-group frequency summed over its letters, ascending (per gestures.py):
 #   common_8_letters: 0={n,i} 13.7 < 3={s,a} 14.5 < 1={t,r} 15.1 < 2={e,o} 20.2
 #   asl_8_letters: 1={h,f} 8.3 < 3={o,c} 10.3 < 2={i,r} 13.0 < 0={e,t} 21.8
 # This mapping is a free choice (physio classes are limb movements, gesture
 # classes are letter groups) - describe it in the paper exactly like that.
 gesture_to_physio = {
-    "common_8_letters": {0: 3, 1: 0, 2: 2, 3: 1},
-    "asl_8_letters": {0: 2, 1: 3, 2: 0, 3: 1},
+    "common_8_letters": {0: 3, 1: 1, 2: 2, 3: 0},
+    "asl_8_letters": {0: 2, 1: 3, 2: 1, 3: 0},
 }
 
 # --- High-Gamma column -------------------------------------------------------
@@ -101,12 +101,12 @@ gesture_to_physio = {
 #
 # Same worst-class -> least-common-letter-group rule as the PhysioNet mapping
 # above, applied to the deep 0 Hz confusion matrix (recall ascending: rest
-# 0.850 < left 0.907 < right 0.914 < feet 0.927):
+# 0.850 < left 0.936 < feet 0.939 < right 0.953):
 #   common_8_letters: 0={n,i} 13.7 < 3={s,a} 14.5 < 1={t,r} 15.1 < 2={e,o} 20.2
 #   asl_8_letters: 1={h,f} 8.3 < 3={o,c} 10.3 < 2={i,r} 13.0 < 0={e,t} 21.8
 gesture_to_high_gamma = {
-    "common_8_letters": {0: 2, 1: 0, 2: 3, 3: 1},
-    "asl_8_letters": {0: 3, 1: 2, 2: 0, 3: 1},
+    "common_8_letters": {0: 2, 1: 3, 2: 0, 3: 1},
+    "asl_8_letters": {0: 0, 1: 2, 2: 3, 3: 1},
 }
 
 # (column name, ckpt prefix, seed). Add more rows to score other configs; all
@@ -115,7 +115,7 @@ high_gamma_configs = [
     ("high_gamma deep 0 Hz", "deep_crop_motor44_lowcut0", 0),
 ]
 high_gamma_ckpt_dir = Path(
-    "~/Documents/academic/research/NORA/ckpts/high_gamma/crop"
+    "~/Documents/academic/research/NORA/ckpts/high_gamma/crop_window_fixed"
 ).expanduser()
 high_gamma_subjects = list(range(1, 15))
 high_gamma_lm_ckpt_accuracy = 0.9

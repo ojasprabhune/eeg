@@ -6,6 +6,20 @@ the official reproduction (`robintibor/high-gamma-dataset` example.py +
 `robintibor/braindecode` old-model files), trained within-person (one model per
 subject).
 
+## CURRENT RESULT (2026-12-31): DeepConvNet, no high-pass, seed 0
+
+**Use this. Every result below is superseded**: those runs cut trials at 0.5..5 s after
+the cue (sign bug in `prepare_trials`), not the intended -0.5..4 s. Also now matching
+example.py: dense predictions (479 per window, was 6), both covering windows every epoch,
+cleaning on all 128 channels, phase-2 target measured without dropout and capped at 2x
+the best epoch in total. Resampling still uses scipy instead of resampy.
+
+**92.0% +- 8.4% over 14 subjects** (repo 92.3, paper 92.5; old run 90.0 +- 7.5).
+Trials: 11,115 train, 2,238 test. Per subject: 95.6, 86.3, 98.8, 98.8, 98.8, 94.4, 89.9,
+95.6, 96.9, 85.6, 92.5, 96.9, 91.8, 65.6. Without subject 14: 94.0.
+Recall: right 95.3, left 93.6, rest 85.0, feet 93.9. EEG-to-text CER 0.323 +- 0.066.
+Checkpoints: `ckpts/high_gamma/crop_window_fixed/`. Shallow and 4 Hz were not rerun.
+
 ## Shared setup
 
 - **Dataset**: High-Gamma Dataset, the GIN BBCI `.mat` full files

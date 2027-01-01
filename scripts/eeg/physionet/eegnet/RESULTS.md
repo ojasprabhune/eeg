@@ -6,6 +6,38 @@ Each section says which script/command produced it. Code state: commit
 `finetune_eegnet.py` (calibration fraction now settable from the command line).
 Nothing here was run from an edited copy of a script.
 
+## CURRENT RESULTS (2026-12-31, matches Wang's official code)
+
+**Use these. Every section below is the older setup and is superseded**, except the
+language model sweep and the fair-claim rules. Changes: first 7 trials per class per
+run, subject folds in order (not shuffled), Keras batch norm (eps 1e-3, momentum 0.01),
+Glorot init and Adam eps 1e-7. Still different from Wang: 20 rest windows, not 21 (the
+21st overlaps the others), and time-ordered calibration.
+
+- Data: 8,715 trials, 105 subjects, 83 each (21 left / 21 right / 21 feet / 20 rest),
+  in `recordings/physio_net/dataset_wang/`. Checkpoints: `ckpts/eegnet_wang/`.
+- Cross-subject folds: 0.667, 0.647, 0.694, 0.613, 0.637 -> **65.2% +- 2.7%** (Wang 65.07).
+  Recall: left 63.9, right 64.9, rest 70.6, feet 61.7. Fold 1's wandb login failed after
+  epoch 100, so its final checkpoint is a copy of `_epoch_100`.
+- Calibration (`finetune_eegnet.py`, mean +- std over subjects, later trials only):
+
+| calibration | trials | none | batch norm refresh | SS-TL |
+|---|---|---|---|---|
+| 1/3 | 28 | 65.4 +- 14.2 | 65.2 +- 13.7 | 65.5 +- 14.2 |
+| 2/3 | 55 | 65.0 +- 16.0 | 64.5 +- 15.6 | **67.1 +- 15.5** |
+
+- EEG to text, common_8_letters, 47 sentences x 5 draws (`decode_sentences.py`; both
+  PhysioNet columns use the acc=0.7 LM, High-Gamma the acc=0.9 LM):
+
+| EEG input | CER | letter accuracy |
+|---|---|---|
+| perfect classes | 0.147 | |
+| EEGNet, no calibration | 0.582 +- 0.048 | 0.230 +- 0.030 |
+| EEGNet, SS-TL (2/3) | 0.573 +- 0.048 | 0.234 +- 0.029 |
+| Deep ConvNet, High-Gamma | **0.323 +- 0.066** | 0.505 +- 0.058 |
+
+SS-TL lowers CER for 70 of 105 subjects. asl_8_letters was not rerun.
+
 ## Shared setup
 
 - **Dataset**: PhysioNet EEGMMIDB, saved unpreprocessed (`skip_preprocessing: true` —
